@@ -1,0 +1,157 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{cite}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows, positioning}
+\begin{document}
+
+\title{Robust 2D Kinematic Tracking Pipeline for Basketball Free-Throw Mechanics from Broadcast Video}
+
+\author{\IEEEauthorblockN{Liluo Zhao}
+\IEEEauthorblockA{\textit{Duke Kunshan University}}}
+
+\maketitle
+
+\begin{abstract}
+	This study presents a robust 2D kinematic tracking pipeline designed to extract precise basketball free-throw mechanics from standard, low-fidelity broadcast video. Traditional markerless pose estimation frameworks struggle with "in-the-wild" sports footage due to multi-subject interference, motion blur, and poor micro-contrast. To mitigate these environmental variables, this paper proposes a multi-modal pre-processing architecture. By integrating a Channel and Spatial Reliability Tracker (CSRT) for dynamic subject isolation and Contrast Limited Adaptive Histogram Equalization (CLAHE) for localized edge enhancement, the system mathematically forces a high signal-to-noise ratio prior to pose extraction. A novel "black canvas" spatial injection method subsequently stabilizes MediaPipe detection confidence, allowing for the continuous calculation of the dynamic interior elbow angle. The pipeline successfully maps the four biomechanical phases of the free-throw kinetic chain (gather, flexion, extension, and follow-through) from a 90-degree sagittal plane. While the results validate the utility of algorithmically enhanced 2D vision sensors for automated coaching analytics, the recorded data anomalies explicitly confirm the limitations of single-camera projections, notably 2D parallax compression and self-occlusion. Ultimately, this research demonstrates that image data science techniques can successfully salvage kinematic data from noisy broadcast media, bridging the gap between theoretical pose estimation and real-world sports analytics.
+\end{abstract}
+
+\section{Introduction}
+Understanding musculoskeletal movement is an essential approach in monitoring motor behaviors and evaluating athletic performance \cite{Edriss2025}. Historically, highly accurate kinematic and biomechanical analyses were entirely dependent on laboratory-based, marker-driven motion capture systems such as Vicon \cite{Souaifi2025}. While precise, these traditional systems are prohibitively expensive, demand complex setups, and force athletes into sterile environments that fail to replicate the dynamic reality of a live game \cite{Edriss2025}. Today, the integration of artificial intelligence (AI) and computer vision is revolutionizing sports biomechanics, enabling the automatic analysis of large datasets directly from video \cite{Souaifi2025}. The emergence of markerless motion capture frameworks utilizing commercial vision sensors now provides an affordable, portable, and non-invasive alternative for capturing high-quality kinematic data in real-world sports settings \cite{Edriss2025}.
+
+At the core of this transition is Deep Learning Human Pose Estimation (DL-HPE), which allows for precise 2D and 3D joint localization directly from standard images and videos \cite{Aulton2025}. Open-source machine learning frameworks like MediaPipe have proven highly capable of sub-millisecond, real-time pose tracking without the need for specialized hardware \cite{lugaresi2019mediapipeframeworkbuildingperception, Qiu2026, AlBaitar2026}. Applying algorithmic extraction to specific, highly constrained athletic actions allows coaches to objectively measure coordination variability, track critical joint angles, and provide data-driven feedback \cite{Huang2024}. Specifically, analyzing a basketball free throw—a sagittal-plane dominant movement requiring strict kinetic sequencing—opens new avenues for evaluating technique, physical fatigue, and the impact of mechanics on optimal release conditions \cite{Cabarkapa2021KeyKC, Tran2008OptimalRC, Mullineaux01072010, Li2026}.
+
+Despite the theoretical promise of DL-HPE, applying these models to in-the-wild sports broadcasts exposes severe methodological vulnerabilities. Current literature reveals a critical gap: standard pose estimators are predominantly trained on single-person, private datasets, leading to catastrophic reproducibility issues and tracking failures in multi-person, context-rich scenes \cite{Aulton2025}. In a basketball game, an algorithm will default to the subject with the highest confidence score, frequently dropping the shooter to mistakenly track a stationary referee or background spectator. Furthermore, standard broadcast videos, typically captured at 30 frames per second, introduce severe motion blur during high-velocity, distal movements like a pitch or wrist flick, which drastically degrades pose estimation accuracy \cite{Bright2023, Nakano2020}. This visual compression, compounded by 2D out-of-plane parallax errors and physical self-occlusion, renders raw tracking data highly fragile \cite{Edriss2025}. While end-to-end systems like \textit{PitcherNet} have successfully demonstrated the feasibility of extracting kinematics from low-resolution broadcast video by mitigating motion blur in baseball \cite{Bright2024}, similar robust applications for basketball broadcast video remain largely underrepresented.
+
+To address these limitations, this paper introduces a robust 2D kinematic tracking pipeline engineered to extract precise basketball free-throw mechanics from variable-quality broadcast video. Building upon recent architectures that automate batting and pitching analytics through end-to-end video processing \cite{Huang2024, Bright2024}, this study does not rely on off-the-shelf DL-HPE inference. Instead, we mitigate broadcast noise through a targeted, multi-modal pre-processing framework. By implementing a Channel and Spatial Reliability Tracker (CSRT) for dynamic subject isolation and Contrast Limited Adaptive Histogram Equalization (CLAHE) for localized micro-contrast enhancement, this system artificially forces a sterile, high-fidelity visual field. This "black canvas" injection method stabilizes the MediaPipe detection confidence, allowing for the continuous calculation of interior joint angles and establishing the mechanics necessary to evaluate intra-individual release variability \cite{Slegers2021}.
+
+\section{Related Work and Literature Comparison}
+The deployment of computer vision in sports biomechanics requires navigating the inherent trade-offs between computational complexity, environmental noise, and algorithmic accuracy. The architectural decisions in this study are directly informed by, and evaluated against, recent advancements and established limitations in the field of pose estimation.
+
+\subsection{Validation of 2D Kinematic Methodologies}
+The foundational decision to utilize the MediaPipe framework to extract 2D joint angles for single-person motion analysis is strongly validated by recent literature. Huang et al. (2024) engineered a highly comparable framework, deploying MediaPipe to calculate critical joint angles during baseball batting \cite{Huang2024}. Their work establishes that computationally lightweight 2D pose estimation is a highly practical and valuable tool for identifying postural deviations and generating actionable coaching analytics. Our methodology directly mirrors this approach; just as Huang et al. isolated the back elbow and knee across five sequential stages of a baseball swing, the proposed system successfully extracts the dynamic interior elbow angle across the four distinct biomechanical phases of a basketball free throw.
+
+\subsection{Addressing Environmental Noise and Multi-Subject Interference}
+A pervasive challenge in "in-the-wild" sports analytics is the presence of environmental noise. Aulton et al. (2025) note that while single-person pose estimation models predominate the field, their accuracy degrades significantly in multi-person or crowded scenes \cite{Aulton2025}. Bright et al. (2024) addressed this constraint in the development of "PitcherNet" \cite{Bright2024} by decoupling athletic actions from player kinematics, utilizing Temporal Convolutional Networks (TCN) to continuously track the primary subject.
+
+During baseline testing, our pipeline encountered the exact multi-subject interference cited by Aulton et al., frequently locking onto stationary background players. However, rather than deploying a computationally heavy deep-learning tracking architecture like PitcherNet, our system proposes a deterministic, hardware-optimized alternative. By utilizing OpenCV's TrackerCSRT in conjunction with a spatial "black canvas" injection, our system mathematically guarantees subject isolation prior to pose extraction, successfully resolving background interference without introducing extensive computational overhead.
+
+\subsection{Mitigating Motion Blur in Low-Fidelity Video}
+Extracting kinematics from standard broadcast video is inherently limited by temporal resolution. Bright et al. (2023) explicitly identified severe motion blur in 30fps broadcast footage as a primary factor that degrades pose estimation accuracy during high-velocity sports movements \cite{Bright2023}. To boost model robustness, their solution necessitated a complex synthetic data augmentation pipeline.
+
+Our findings empirically confirm Bright et al.'s assessment regarding the deleterious effects of 30fps motion blur. However, we achieved data stabilization without the need to retrain the underlying pose estimation model with synthetic data. By solving the signal-to-noise ratio at the image-processing level—specifically by converting the dynamically tracked ROI to the LAB color space and applying CLAHE to the lightness channel—our pipeline mathematically forces edge contrast, allowing standard MediaPipe to successfully track landmarks through low-fidelity frames.
+
+\subsection{Fundamental Limitations of 2D Pose Estimation}
+The physical boundaries encountered during this system's testing are strongly corroborated by recent literature. Edriss et al. (2025) establish that while 2D tracking systems are cost-effective for single-plane actions, they are highly sensitive to camera angles and fundamentally struggle with out-of-plane motion \cite{Edriss2025}. Furthermore, Aulton et al. (2025) identify self-occlusion as a major, under-tested human factor that actively degrades tracking reliability \cite{Aulton2025}.
+
+The data anomalies recorded in our study serve as direct empirical validation of these cited limitations. Specifically, the physically impossible $36^\circ$ elbow hyperextension anomaly caused by 2D parallax error, alongside total data loss during rear-quarter camera occlusion, confirm the inherent boundaries of single-camera projections. Our documented spatial compression supports the literature's consensus that mitigating complex, rotated 3D kinematic chains ultimately necessitates a transition toward advanced 3D pose estimation frameworks.
+
+\section{Dataset and Data Acquisition}
+To empirically evaluate the proposed multi-modal kinematic pipeline, this study utilizes "in-the-wild" broadcast sports footage sourced from open-access video repositories. Rather than relying on pristine, high-contrast datasets captured in controlled biomechanical laboratories, the selected footage deliberately exhibits standard broadcast artifacts. These include motion blur, variable lighting, unoptimized focal lengths, and multi-subject background interference, establishing a rigorous testing environment for the proposed signal-to-noise enhancements.
+
+The primary input data consists of 1080p resolution video captured at a standard broadcast framerate of 30 frames per second (fps). The footage depicts an elite basketball player executing a free throw from the sagittal plane (a 90-degree side-profile view). This specific vantage point is optimal for minimizing 2D parallax error while extracting planar kinematics of the shooting arm's proximal and distal joints.
+
+To optimize computational efficiency and isolate the relevant biomechanical data, the raw broadcast footage was temporally segmented. The input video was trimmed to a highly focused 3-to-5 second analytical window. This temporal crop captures the complete kinetic chain of the shooting motion, bounded by a 1-second buffer prior to the initial "gather" phase and concluding 1 second after the "release" and follow-through. By utilizing this targeted, real-world data profile, the system's dynamic CSRT region-of-interest isolation and CLAHE pre-processing modules can be accurately evaluated against the specific "in-the-wild" constraints identified in recent sports analytics literature.
+
+\section{Methodology}
+This section details the proposed multi-modal pipeline designed to extract robust 2D kinematics from variable-quality broadcast video. The system architecture addresses the inherent limitations of single-camera, markerless pose estimation—specifically, environmental noise, low contrast, and motion blur—through a combination of dynamic region-of-interest (ROI) isolation, localized image enhancement, and deep learning pose extraction.
+
+\begin{figure}[htbp]
+	\centering
+	\begin{tikzpicture}[
+		node distance=1.2cm,
+		process/.style={rectangle, minimum width=3cm, minimum height=0.8cm, text centered, draw=black, fill=gray!10, font=\footnotesize},
+		io/.style={trapezium, trapezium left angle=70, trapezium right angle=110, minimum width=3cm, minimum height=0.8cm, text centered, draw=black, fill=blue!10, font=\footnotesize},
+		arrow/.style={thick,->,>=stealth}
+		]
+		
+		% Nodes
+		\node (in) [io] {Raw Broadcast Video (30fps)};
+		\node (csrt) [process, below of=in] {1. CSRT Dynamic Subject Isolation};
+		\node (clahe) [process, below of=csrt] {2. LAB Color Space \& CLAHE Enhancement};
+		\node (canvas) [process, below of=clahe] {3. 'Black Canvas' Spatial ROI Injection};
+		\node (pose) [process, below of=canvas] {4. MediaPipe Pose Landmark Extraction};
+		\node (math) [process, below of=pose] {5. Arctangent Kinematic Angle Calculation};
+		\node (out) [io, below of=math] {Continuous Time-Series Angular Data};
+		
+		% Arrows
+		\draw [arrow] (in) -- (csrt);
+		\draw [arrow] (csrt) -- (clahe);
+		\draw [arrow] (clahe) -- (canvas);
+		\draw [arrow] (canvas) -- (pose);
+		\draw [arrow] (pose) -- (math);
+		\draw [arrow] (math) -- (out);
+		
+	\end{tikzpicture}
+	\caption{The proposed multi-modal pre-processing and kinematic tracking architecture.}
+	\label{fig:architecture}
+\end{figure}
+
+\subsection{Dynamic Subject Isolation via CSRT Tracking}
+A primary failure mode of pose estimation in broadcast sports video is the presence of dynamic background elements (e.g., audience members, referees) that trigger false-positive landmark generation. While previous iterations of this system utilized static spatial masking, this approach failed under variable camera framing.
+
+To ensure the AI operates within a sterile visual field, we implemented a Channel and Spatial Reliability Tracker (TrackerCSRT) via OpenCV. On initialization, the user defines a bounding box around the primary subject (the shooter). The CSRT algorithm dynamically tracks this ROI frame-by-frame, ensuring the subject is consistently isolated regardless of camera translation.
+
+\subsection{Localized Pre-Processing via CLAHE}
+Low-bitrate broadcast footage often suffers from poor micro-contrast, compounding tracking errors during high-velocity motions like the shooting release. To mitigate this, we developed a localized pre-processing pipeline.
+
+Rather than enhancing the entire frame, the script extracts the dynamically tracked ROI and converts it from the BGR color space to the LAB color space. We apply Contrast Limited Adaptive Histogram Equalization (CLAHE) to the Lightness (L) channel. This technique mathematically forces higher contrast along the edges of the player's limbs without oversaturating color data, significantly improving the signal-to-noise ratio before the data reaches the deep learning model.
+
+\subsection{Pose Extraction via 'Black Canvas' ROI Injection}
+To maximize the accuracy of the MediaPipe Pose Landmarker, we engineered an artificial frame input protocol. A blank matrix (\textit{np.zeros\_like}) matching the original video dimensions is instantiated per frame. The CLAHE-enhanced ROI is then projected onto this black canvas at its true spatial coordinates.
+
+This resulting "ai\_vision" frame contains absolute zero background noise. Because the input is spatially pre-validated by the CSRT tracker and localized via the black canvas, we safely recalibrated the MediaPipe detection and tracking thresholds to a permissive $0.2$. This adjustment forces the model to estimate occluded joint positions based on visible torso geometry, prioritizing continuous kinematic data streams over strict visual confidence.
+
+\subsection{Kinematic Calculation}
+Following joint extraction, the 2D Cartesian coordinates $(x, y)$ for the proximal (shoulder, $A$), medial (elbow, $B$), and distal (wrist, $C$) joints of the shooting arm are isolated. Rather than relying on standard Euclidean distance metrics, the dynamic interior elbow angle $\theta$ is calculated per frame by determining the difference between the angular directions of the two vectors originating from the elbow joint. This is achieved utilizing the 2-argument arctangent function (\textit{numpy.arctan2}):
+
+\begin{equation}
+\theta_{\text{radians}} = | \mathrm{arctan2}(y_c - y_b, x_c - x_b) - \mathrm{arctan2}(y_a - y_b, x_a - x_b) |
+\end{equation}
+
+The resulting scalar is converted from radians to degrees:
+
+\begin{equation}
+\theta = \theta_{\text{radians}} \times \left(\frac{180}{\pi}\right)
+\end{equation}
+
+To ensure the measurement strictly represents the interior biomechanical joint angle, a bounding condition is applied. If the calculated angle exceeds a linear extension ($\theta > 180^\circ$), it is corrected via the supplementary calculation $\theta = 360^\circ - \theta$. The resulting continuous angular time-series data is then exported for quantitative analysis.
+
+\section{Results}
+The iterative development of this 2D kinematic tracking pipeline yielded a robust system capable of bridging the gap between theoretical pose estimation models and the noisy, low-fidelity reality of broadcast sports footage.
+
+\subsection{Kinematic Extraction and Phase Mapping}
+The core objective of the pipeline was successfully validated: the system extracts continuous, dynamic interior elbow angles during a basketball shooting motion. By applying the arctangent-based vector logic to the isolated 2D pixel coordinates, the system generated a strict 0 to 180-degree interior angular dataset. When evaluated against a 90-degree side-profile video, the resulting time-series graph clearly delineates the four biomechanical phases of the kinetic chain: the gather, the flexion (dip), the rapid extension (peaking near $180^\circ$ at the exact frame of release), and the follow-through.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{Figures/elbow_angle_plot.png}
+    \caption{Dynamic interior elbow angle calculated across the four distinct biomechanical phases of the basketball free throw.}
+    \label{fig:elbow_angle}
+\end{figure}
+
+\subsection{Mitigation of Multi-Subject Interference}
+Initial baseline testing revealed a critical flaw in single-person deep learning pose estimators: the model defaults to the human subject yielding the highest confidence score, which frequently resulted in tracking stationary background players rather than the high-velocity shooter. The integration of OpenCV's TrackerCSRT successfully bypassed this limitation. By dynamically injecting a manually initialized tracking region onto a zero-noise "black canvas," the system guaranteed absolute isolation of the shooter, completely eliminating background interference regardless of camera panning.
+
+\subsection{Viability on Low-Fidelity Broadcast Video}
+Broadcast video inherently suffers from motion blur and poor micro-contrast between skin tones and jersey colors, which initially caused catastrophic tracking failures (e.g., zero landmark generation during the high-speed extension phase). The implementation of the CLAHE pre-processing pipeline on the LAB color space effectively forced edge contrast. This enhancement mathematically validated the decision to lower the AI's detection and tracking confidence thresholds to $0.2$, allowing the system to salvage continuous, unbroken tracking data from otherwise unusable frames.
+
+\section{Discussion and System Limitations}
+Despite the architectural optimizations that improved the signal-to-noise ratio, this 2D pipeline operates under strict physical and algorithmic constraints. Analyzing the extracted kinematic data requires acknowledging several inherent boundaries.
+
+\subsection{The 2D Parallax Error (Spatial Compression)}
+The most significant mathematical limitation of this system is its reliance on the assumption of a perfect 90-degree perpendicular camera angle. Because the MediaPipe framework flattens 3D spatial geometry into a 2D Cartesian plane, any rotation of the shooter's body toward or away from the camera drastically distorts the coordinate math. During testing, the system recorded an anomalous interior elbow angle of $36^\circ$ during the "dip" phase of a shot. Biomechanically, this represents an impossible physical hyperextension. This anomaly was caused by the player's elbow pointing slightly toward the camera lens (an out-of-plane movement), which visually compressed the distance between the wrist and shoulder. The system returned a mathematically accurate angle for the 2D plane, but a physically false representation of the 3D joint.
+
+\subsection{Unrecoverable Data Loss via Self-Occlusion}
+Computer vision algorithms are fundamentally limited by lines of sight; geometry that is physically blocked from the lens cannot be tracked. Testing the pipeline on rear-quarter camera angles resulted in total system failure. When the player’s torso or the basketball occluded the shooting arm, the pose estimator correctly dropped its confidence score to near zero. While global thresholds were lowered to $0.2$ to encourage tracking through minor motion blur, forcing thresholds any lower during total physical occlusion results in algorithmic "hallucination"—forcing the model to guess limb placement, which introduces erratic, high-amplitude noise into the dataset. Self-occlusion represents a hard boundary that 2D pre-processing cannot resolve, necessitating multi-camera arrays or complex 3D mesh recovery systems for comprehensive analysis.
+
+\subsection{The Fragility of Procedural Assumptions}
+Early iterations of this system attempted to isolate the subject using hardcoded spatial masks (e.g., blacking out the outer margins of the frame). This methodology proved highly brittle. When tested against novel video data where the shooter's frame positioning varied, the static mask inadvertently blinded the AI to the player. Consequently, the model attempted to fit a human skeletal structure onto the geometric lines of the basketball stanchion in the background. This failure explicitly highlights the opportunity cost of hardcoded parameters in computer vision pipelines, validating the necessity of the dynamic CSRT tracking approach ultimately deployed in the final architecture.
+
+\section{Conclusion}
+This study successfully demonstrated the viability of extracting precise 2D kinematics from noisy, "in-the-wild" broadcast sports footage by engineering a robust multi-modal pre-processing pipeline. By integrating dynamic CSRT region-of-interest isolation and CLAHE-based micro-contrast enhancement with the MediaPipe framework, the system effectively mitigated common real-world failure modes such as multi-subject interference and motion blur. The resulting pipeline accurately mapped the four distinct biomechanical phases of a basketball free throw by isolating and calculating continuous dynamic interior elbow angles. While these results validate the utility of computationally lightweight, low-cost 2D vision sensors for automated sports coaching and analytics, the documented limitations regarding spatial parallax errors and self-occlusion emphasize the necessity for future research to transition toward advanced 3D pose estimation architectures.
+
+\bibliographystyle{IEEEtran}
+\bibliography{Reference}
+\end{document}
